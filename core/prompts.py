@@ -5,6 +5,7 @@ import os
 import re
 import openai
 from django.conf import settings
+from django.core.cache import cache
 
 
 def format_plan_content(content):
@@ -1290,6 +1291,9 @@ Forever and always yours,
 """
 
 
+CITY_EXPERIENCE_CACHE_SECONDS = 60 * 60 * 24
+
+
 def generate_city_experience(city_slug):
     """Generate a rich Valentine experience landing page content for a city"""
     city_data = CITY_SUGGESTIONS.get(city_slug)
@@ -1308,6 +1312,12 @@ def generate_city_experience(city_slug):
     # If no API key, return curated static content
     if not settings.OPENAI_API_KEY:
         return _get_fallback_city_experience(city_data, city_slug)
+
+    # Reuse the generated content instead of calling the API on every page view.
+    cache_key = f'city_experience:{city_slug}'
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
 
     try:
         prompt = f"""You are creating Valentine's Day experience content for a landing page about {display_name}, India.
@@ -1358,6 +1368,7 @@ Return ONLY valid JSON. No markdown, no code blocks, no extra text.
             raw = re.sub(r'^```(?:json)?\s*', '', raw)
             raw = re.sub(r'\s*```$', '', raw)
         ai_content = json.loads(raw)
+        cache.set(cache_key, ai_content, CITY_EXPERIENCE_CACHE_SECONDS)
         return ai_content
 
     except Exception as e:
