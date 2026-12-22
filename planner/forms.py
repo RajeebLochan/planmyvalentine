@@ -66,18 +66,25 @@ class PlannerForm(forms.ModelForm):
             'special_request': '💡 Suggest something special',
         }
 
-    def clean_partner_name(self):
-        """Make partner_name optional for self-love plans"""
-        relationship_type = self.cleaned_data.get('relationship_type')
-        partner_name = self.cleaned_data.get('partner_name')
-        
+    def clean(self):
+        """Make partner_name optional for self-love plans.
+
+        This runs in clean() rather than clean_partner_name() because
+        relationship_type comes after partner_name in the field order, so it
+        is not in cleaned_data yet when the per-field cleaner runs.
+        """
+        cleaned_data = super().clean()
+        relationship_type = cleaned_data.get('relationship_type')
+        partner_name = (cleaned_data.get('partner_name') or '').strip()
+
         if relationship_type == 'self_love':
-            return partner_name or 'Me'
-        
-        if not partner_name or partner_name.strip() == '':
-            raise forms.ValidationError('Please enter their name.')
-        
-        return partner_name
+            cleaned_data['partner_name'] = partner_name or 'Me'
+        elif not partner_name:
+            self.add_error('partner_name', 'Please enter their name.')
+        else:
+            cleaned_data['partner_name'] = partner_name
+
+        return cleaned_data
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

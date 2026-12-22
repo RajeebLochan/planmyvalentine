@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
@@ -94,7 +95,8 @@ def result(request, share_code):
         'is_creator': is_creator,
         'reactions_count': reactions_count,
         'has_love_letter': has_love_letter,
-        'share_url': request.build_absolute_uri(),
+        # Link to the public share page (with the reaction form), not this page.
+        'share_url': request.build_absolute_uri(reverse('planner:share', args=[plan.share_code])),
     }
     return render(request, 'result.html', context)
 
@@ -136,8 +138,9 @@ def add_reaction(request, share_code):
     plan = get_object_or_404(ValentinePlan, share_code=share_code)
     
     reaction_type = request.POST.get('reaction_type')
+    valid_reactions = {choice for choice, _ in Reaction.REACTION_CHOICES}
     
-    if reaction_type:
+    if reaction_type in valid_reactions:
         # Get user IP
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
         if x_forwarded_for:
